@@ -266,6 +266,60 @@ h1 {
 .switch[aria-checked='true'] i:before {
   transform: translateX(14px);
 }
+.demo-note,
+.demo-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--sub);
+  background: var(--tint);
+  padding: 13px 17px;
+  margin-bottom: 16px;
+  border-radius: 11px;
+}
+.demo-note strong,
+.demo-note svg {
+  color: var(--violet);
+}
+.demo-note span {
+  flex: 1 1 260px;
+}
+.demo-note button:last-child {
+  margin-left: auto;
+}
+.demo-jump {
+  color: var(--violet);
+  font-weight: 600;
+  gap: 4px;
+  padding: 4px 0;
+}
+.demo-jump:hover {
+  text-decoration: underline;
+}
+.pair {
+  scroll-margin-top: 16px;
+}
+.sheet .demo-links p {
+  margin: 0;
+  width: 100%;
+}
+.demo-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  padding: 6px 10px;
+  border-radius: 7px;
+  text-decoration: none;
+}
+.demo-links a:hover {
+  text-decoration: underline;
+}
+.demo-links svg {
+  width: 14px;
+}
 .workspace {
   display: grid;
   grid-template-columns: clamp(270px, 24vw, 320px) minmax(0, 1fr);
@@ -597,6 +651,9 @@ kbd {
 .meta {
   gap: 11px;
   min-width: 0;
+}
+.meta h2 {
+  white-space: nowrap;
 }
 .badge {
   border-radius: 6px;

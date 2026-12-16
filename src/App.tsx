@@ -22,6 +22,7 @@ import {
 import { build, curl, names, scrub, type Params, type Connection } from './protocol.ts'
 import { empty, examples, run, type Result } from './runner.ts'
 import { Settings, Output, Code, CopyButton, Icon, Toggle } from './Panels.tsx'
+import { demoFor, demos } from './demos.ts'
 
 const defaults: Params = {
   prompt: examples[0].prompt,
@@ -75,10 +76,12 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 }
 
 function App() {
-  const [p, setP] = useState(defaults),
+  // Read the hash once on entry. Navigation should never run a user's edited request.
+  const [demo, setDemo] = useState(() => demoFor(location.hash))
+  const [p, setP] = useState<Params>(() => (demo ? { ...defaults, contract: demo.contract } : defaults)),
     [a, setA] = useState(initial),
-    [b, setB] = useState(second)
-  const [dual, compare] = useState(false),
+    [b, setB] = useState(() => (demo ? { ...second, model: demo.modelB } : second))
+  const [dual, compare] = useState(!!demo),
     [dark, toggle] = useState(false),
     [busy, setBusy] = useState(false)
   const [saved, save] = useState<Snapshot[]>([]),
@@ -89,6 +92,7 @@ function App() {
   const [stale, edited] = useState(false)
   const [diagnostic, setDiagnostic] = useState({ name: '', body: '' })
   const control = useRef<AbortController | null>(null),
+    outputs = useRef<HTMLDivElement>(null),
     prompt = useRef<HTMLTextAreaElement>(null)
   const profiles = dual ? [a, b] : [a],
     mock = profiles.every((x) => x.mode === 'mock')
@@ -113,6 +117,7 @@ function App() {
   }
   async function execute(auto = false) {
     if (control.current || (!auto && busy)) return
+    if (!auto) setDemo(undefined)
     let requests: string[]
     try {
       requests = profiles.map((c) => scrub(JSON.stringify(build(c, p).body, null, 2), c.key))
@@ -184,6 +189,7 @@ function App() {
     return () => window.removeEventListener('keydown', key)
   })
   function restore(s: Snapshot) {
+    setDemo(undefined)
     const same = (x: Connection, y: Connection) =>
       x.mode === y.mode && x.base === y.base && x.protocol === y.protocol
     setA({ ...s.profiles[0], key: same(a, s.profiles[0]) ? a.key : '' })
@@ -323,6 +329,26 @@ function App() {
             </button>
           </div>
         </div>
+        {demo && !stale && (
+          <div className="demo-note">
+            <FlaskConical />
+            <strong>本地示例 · {demo.title}</strong>
+            <span>{demo.detail}</span>
+            <button
+              className="demo-jump"
+              onClick={() => {
+                outputs.current?.focus({ preventScroll: true })
+                outputs.current?.scrollIntoView({ block: 'start' })
+              }}
+            >
+              查看对比结果
+              <ChevronDown />
+            </button>
+            <button onClick={() => setDemo(undefined)} aria-label="收起示例说明">
+              <X />
+            </button>
+          </div>
+        )}
         <div className="workspace">
           <Settings {...{ profiles, local, p, patch, reset, busy }} change={setProfile} />
           <div className="center">
@@ -418,7 +444,11 @@ function App() {
             {active && (
               <>
                 {stale && <div className="changed">下方为上次结果，当前输入尚未运行。</div>}
-                <div className={active.results.length > 1 ? 'pair' : 'single'}>
+                <div
+                  ref={outputs}
+                  tabIndex={-1}
+                  className={active.results.length > 1 ? 'pair' : 'single'}
+                >
                   {active.results.map((r, i) => (
                     <Output
                       key={active.at + '-' + i}
@@ -446,6 +476,17 @@ function App() {
       </main>
       {modal && (
         <Modal title={modal} close={() => show('')}>
+          {(modal === '加载示例' || modal === '快速上手') && (
+            <div className="demo-links">
+              <p>在新标签页运行本地示例，当前输入保持不变。</p>
+              {demos.map((d) => (
+                <a key={d.hash} href={location.pathname + d.hash} target="_blank" rel="noreferrer">
+                  {d.title}
+                  <ArrowRight />
+                </a>
+              ))}
+            </div>
+          )}
           {modal === '加载示例' &&
             examples.map((ex, i) => (
               <button

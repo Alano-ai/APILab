@@ -4,9 +4,13 @@
 
 [打开调试台](https://alano-ai.github.io/APILab/) · [单文件版](https://alano-ai.github.io/APILab/APILab.html) · [本机服务](#本机服务)
 
+**无需密钥，点击即运行**　[比较两个 200 响应的 JSON 结构](https://alano-ai.github.io/APILab/#compare) · [模拟一侧返回 429](https://alano-ai.github.io/APILab/#rate-limit)
+
+两个链接都使用内置数据。也可以在「加载示例」或「快速上手」里打开新标签页，原来的输入会保留。链接仅选择固定示例，无法设置端点、传入密钥或发起真实模型请求。
+
 ![两侧都返回 HTTP 200，但 B 把日期从字符串变成了对象，输出校验标出类型差异](docs/comparison.png)
 
-## 试一次真正有区别的对比
+## 手动复现 JSON 类型差异
 
 1. 保持默认的「提取结构化数据」示例，开启「双模型对比」。默认使用 Mock Fast 和 Mock Pro。
 2. 展开「输出校验」，点「填入提取示例」，运行对比。
