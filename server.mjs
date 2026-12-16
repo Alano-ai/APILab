@@ -29,7 +29,7 @@ export function labServer({ base, key, protocol, model }) {
       return send(403, {})
     try {
       if (req.method === 'GET') {
-        if (path === '/__lab') return send(200, { base: upstream, protocol, model })
+        if (path === '/__lab') return send(200, { base: upstream, protocol, model, relayAuth: !!key })
         if (path !== '/' && path !== '/index.html') return send(404, {})
         const html = await readFile(new URL('./dist/APILab.html', import.meta.url))
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
