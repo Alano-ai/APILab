@@ -561,7 +561,15 @@ export function Output({
           </span>
           <strong>{time(r.duration)}</strong>
         </div>
-        <div title={'输入 ' + (r.input ?? '—') + ' · 输出 ' + (r.output ?? '—')}>
+        <div
+          title={
+            '输入 ' +
+            (r.input ?? '—') +
+            ' · 输出 ' +
+            (r.output ?? '—') +
+            (r.uncachedInput !== undefined ? ' · 未缓存输入 ' + r.uncachedInput : '')
+          }
+        >
           <span>
             <Coins />
             Tokens{c.mode === 'mock' ? ' *' : ''}
@@ -570,6 +578,11 @@ export function Output({
           <small>
             {r.input ?? '—'} ↑ {r.output ?? '—'} ↓
           </small>
+          {(!!r.cacheRead || !!r.cacheWrite) && (
+            <span>
+              缓存读 {r.cacheRead ?? 0} · 写 {r.cacheWrite ?? 0}
+            </span>
+          )}
         </div>
         <div>
           <span>
