@@ -1,166 +1,84 @@
-# APILAB - 大模型API调试平台
+# APILab
 
-> https://bytemagician6.github.io/APILab/
+**把同一条提示词发给两个模型，检查返回结构、首字延迟和用量。** 支持 OpenAI Responses、Chat Completions 兼容接口、Claude Messages 和 Gemini。打开页面即可运行本地示例，无需注册或提供密钥。
 
-## 项目简介
+[打开调试台](https://alano-ai.github.io/APILab/) · [单文件版](https://alano-ai.github.io/APILab/APILab.html) · [本机服务](#本机服务)
 
-APILAB是一个专为开发者设计的大模型API调试平台，提供简洁直观的界面来测试和调试各种大型语言模型的API接口。支持DeepSeek、OpenAI、Claude、Gemini、通义千问等主流API。
+![两侧都返回 HTTP 200，但 B 把日期从字符串变成了对象，输出校验标出类型差异](docs/comparison.png)
 
-## 技术栈
+## 试一次真正有区别的对比
 
-- **前端框架**：React 19 + TypeScript 5
-- **构建工具**：Vite 6
-- **状态管理**：Zustand 5
-- **UI组件库**：shadcn/ui + Radix UI
-- **CSS方案**：Tailwind CSS 4
-- **Markdown渲染**：react-markdown + rehype-highlight
-- **图标库**：Lucide React
+1. 保持默认的「提取结构化数据」示例，开启「双模型对比」。默认使用 Mock Fast 和 Mock Pro。
+2. 展开「输出校验」，点「填入提取示例」，运行对比。
+3. 两侧都返回 HTTP 200。A 返回字符串日期，B 返回包含月份与日期的对象。校验会指出 B 的 `$.date` 类型不符。
+4. 查看请求体和原始响应，或通过「查看代码」获取 Bash cURL。下载图标打开本轮诊断报告，可以复制或保存 JSON。
 
-## 功能特性
+本地示例用定时分片模拟流式响应，不进行推理。三个内置示例返回固定内容，其他输入会回显。模拟额度、耗时和 Token 不能用于评价真实模型。选择「模拟限流 · 429」可测试错误显示。
 
-### API配置
-- 支持预设端点（DeepSeek/OpenAI/通义千问/Claude/Gemini）和自定义端点
-- API密钥安全存储（本地存储）
-- 端点URL自动填充
-- API适配器模式，支持多种API协议格式
+## 连接选择
 
-### 模型管理
-- 预设模型自动加载
-- 自定义模型名称输入
-- 模型参数精细调节：
-  - Temperature控制
-  - Max Tokens限制
-  - 系统提示词设置
+| 方式 | 适用场景 | 数据去向 |
+| --- | --- | --- |
+| 本地模拟 | 试用、演示、离线交互 | 消息留在当前页面 |
+| 浏览器直连 | 自己控制且支持 CORS 的服务、临时凭据 | 浏览器直接请求所填地址 |
+| 本机服务 | 长期密钥、需要服务端发请求的供应商 | 浏览器访问本机服务，由本机进程调用一个预先配置的上游 |
 
-### 对话交互
-- 实时聊天界面
-- 消息类型区分（用户/助手/系统）
-- 可调整大小的输入框
-- 停止生成功能
-- Markdown渲染和代码高亮
+使用真实服务前先核对域名、模型 ID 和计费规则。双模型对比会并行发送两侧请求，使用真实服务可能产生两笔费用。浏览器直连需要对应服务允许该网页来源。长期密钥建议只配置在自己的本机服务进程中。
 
-### 数据管理
-- 对话历史本地保存
-- 一键清空对话
-- 对话记录导出
-- Token使用统计
+### 本机服务
 
-### 主题与UI
-- 暗色/亮色主题切换
-- 响应式设计
-- 现代化UI组件
+需要支持直接执行 TypeScript 的 Node.js，推荐 Node 24 LTS，最低 22.18。克隆仓库后运行以下命令。
 
-### 调试功能
-- API请求日志面板
-- 请求/响应详情查看
-- 错误日志记录
-
-## 快速开始
-
-### 环境要求
-- Node.js 18+
-- npm 或 pnpm
-
-### 安装依赖
-```bash
-npm install
-```
-
-### 开发模式
-```bash
-npm run dev
-```
-
-访问 http://localhost:5173/ 查看应用。
-
-### 构建生产版本
-```bash
+```sh
+npm ci
 npm run build
+npm start
 ```
 
-### 预览生产版本
-```bash
+打开 <http://127.0.0.1:4317>，在「连接方式」中选「本机服务」。默认对接本机的 `http://127.0.0.1:11434/v1`，需要自行启动模型服务并填写实际模型 ID。默认不会启动或下载模型。
+
+要更换上游，复制 [.env.example](.env.example) 为 `.env.local`，按下表设置后重启。密钥填入 `LAB_KEY`，模型名填入 `LAB_MODEL`。该文件已加入 Git 忽略规则。不要使用 `VITE_` 前缀存秘密，也不要把密钥放进地址、消息或扩展参数。
+
+| LAB_PROTOCOL | LAB_BASE 示例 | 自动拼接的路径 |
+| --- | --- | --- |
+| responses | https://api.openai.com/v1 | /responses |
+| chat | https://api.openai.com/v1 | /chat/completions |
+| claude | https://api.anthropic.com/v1 | /messages |
+| gemini | https://generativelanguage.googleapis.com/v1beta | /models/{模型名}:generateContent 或 streamGenerateContent |
+
+本机服务只监听 IPv4 回环地址，限制 Host、来源、协议路由及请求大小，拒绝跟随重定向。适合单人本机使用。不要把它暴露到公网或配置端口转发。普通网页和离线 HTML 不包含这个服务，无法读取你的本机环境变量。
+
+### 如何读数和复现
+
+- 首字延迟从点击运行后的请求处理开始，计算到首段可见文本。非流式返回时通常接近总耗时。节奏图按时间分段统计文本片段数，每段不等于一个 Token。
+- 真实用量取服务返回的 usage 数据，缺失显示为 —。不同服务对推理与缓存的口径有差异。总量可能与可见输入、输出之和不同。
+- 「输出校验」在本地解析完整文本并递归检查 JSON 样例的字段和类型，允许额外字段。数组按样例首项检查，空样例数组只要求数组类型。最多显示八处差异。它不校验具体值，也不实现完整 JSON Schema。
+- 「带入上下文继续提问」会把当前问答加入下一轮输入。普通运行是独立请求。运行记录只保留当前页面最近 20 次手动运行，刷新后清空。
+- 温度不兼容时，点「使用服务默认值」省略该参数。扩展参数按顶层字段合并，两侧共用。部分兼容服务不支持流式用量参数，可换用普通 JSON 响应。协议或版本路径填错常导致 400 或 404。
+- 支持文本、Markdown 和 JSON。暂不执行工具调用，不处理音视频。流式视图显示解析后的事件数据，原始记录保留约 20 万字符。超时或断流会保留部分输出。
+
+### 隐私与迁移
+
+新版不将密钥、消息或历史写入 localStorage，也不读写旧版数据。旧版已经保存过的密钥可能仍在原站点的浏览器存储中，请按需备份并自行处理。浏览器直连模式在更换地址或协议时清空密钥。模型输出中的远程图片不会自动加载。
+
+诊断报告使用字段白名单，只保留模型标识、协议、时间、状态、用量、校验结果和片段时序等信息。请求体、原始响应与 cURL 仍可能包含你输入的私人内容，复制分享前请检查。
+
+## 开发与验证
+
+```sh
+npm run dev
+npm run lint
+npm test
+npm run build
 npm run preview
 ```
 
-## 项目结构
+`lint` 运行 TypeScript 静态检查。测试使用 Node 内置测试器与临时回环服务，不需要供应商密钥。构建生成可部署的 `dist/index.html`、相对路径资源和可直接打开的 `dist/APILab.html`。如需离线使用，可将单文件版另存为 HTML 或复制本地构建文件。
 
-```
-apilab/
-├── src/
-│   ├── components/          # UI组件
-│   │   ├── ui/              # shadcn/ui基础组件
-│   │   ├── layout/          # 布局组件
-│   │   ├── chat/            # 聊天相关组件
-│   │   ├── config/          # 配置面板组件
-│   │   └── log/             # 日志面板组件
-│   ├── stores/              # Zustand状态管理
-│   │   ├── configStore.ts   # API配置状态
-│   │   ├── chatStore.ts     # 聊天状态
-│   │   ├── logStore.ts      # 日志状态
-│   │   └── themeStore.ts    # 主题状态
-│   ├── services/            # API服务层
-│   │   ├── apiClient.ts     # API客户端
-│   │   └── adapters/        # API协议适配器
-│   │       ├── openai.ts    # OpenAI兼容格式
-│   │       ├── anthropic.ts # Anthropic/Claude格式
-│   │       └── google.ts    # Google Gemini格式
-│   ├── types/               # TypeScript类型定义
-│   ├── lib/                 # 工具函数
-│   └── index.css            # 全局样式
-├── public/                  # 静态资源
-├── index.html               # 入口HTML
-├── package.json             # 项目配置
-├── tsconfig.json            # TypeScript配置
-├── vite.config.ts           # Vite配置
-└── tailwind.config.ts       # Tailwind CSS配置
-```
+GitHub Pages 从 `gh-pages` 分支根目录发布。更新时先在主分支验证构建，再仅同步 `dist` 里的文件及空的 `.nojekyll`。源码、环境文件和本机服务不进入发布目录。
 
-## 开发指南
-
-### 添加新的API提供商
-
-1. 在 `src/services/adapters/` 目录创建新的适配器文件
-2. 实现 `ApiAdapter` 接口
-3. 在 `src/services/adapters/index.ts` 中注册适配器
-4. 在 `src/stores/configStore.ts` 中添加预设配置
-
-### 自定义主题
-
-编辑 `src/index.css` 中的CSS变量来修改主题颜色。
-
-### 添加新的UI组件
-
-使用 shadcn/ui CLI 添加新组件：
-```bash
-npx shadcn-ui@latest add [component-name]
-```
-
-## 常见问题
-
-### Q: 如何清除所有本地数据？
-A: 浏览器开发者工具 → Application → Local Storage → 清除相关项
-
-### Q: 为什么我的自定义模型不工作？
-A: 请确保：
-1. 端点URL正确
-2. 模型名称与API文档一致
-3. API密钥有足够权限
-
-### Q: 如何修改界面主题？
-A: 点击右上角的主题切换按钮（🌙/☀️）
-
-## 贡献指南
-
-欢迎提交Pull Request或Issue，建议包括：
-- 问题描述/功能建议
-- 重现步骤（如适用）
-- 预期与实际行为对比
+协议参考：[OpenAI Responses](https://developers.openai.com/api/docs/guides/streaming-responses) · [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) · [Claude Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) · [Gemini](https://ai.google.dev/api/generate-content)
 
 ## 许可证
 
 MIT License
-
----
-
-> 提示：本项目为纯前端实现，API密钥等敏感信息仅存储在浏览器本地，请妥善保管。
