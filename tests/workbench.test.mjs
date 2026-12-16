@@ -53,6 +53,35 @@ test('wire format, endpoints, role mapping and optional parameters', () => {
   )
   assert.equal(build({ ...c, base: 'https://api.openai.com/v1' }, p).body.max_completion_tokens, 80)
 })
+test('Gemini merges generation options without dropping the configured limits', () => {
+  const gemini = { ...c, protocol: 'gemini' }
+  const config = { topP: 0.95, responseMimeType: 'application/json', responseSchema: { type: 'STRING' } }
+  const args = {
+    ...p,
+    temperature: 0.5,
+    extra: JSON.stringify({ generationConfig: config, safetySettings: [] }),
+  }
+  for (const stream of [true, false]) {
+    const { body } = build(gemini, { ...args, stream })
+    assert.deepEqual(body.generationConfig, { ...config, temperature: 0.5, maxOutputTokens: 80 })
+    assert.deepEqual(body.safetySettings, [])
+  }
+  for (const generationConfig of [
+    null,
+    [],
+    1,
+    { temperature: 1 },
+    { maxOutputTokens: 9999 },
+    { max_output_tokens: 10 },
+  ]) {
+    assert.throws(() => build(gemini, { ...args, extra: JSON.stringify({ generationConfig }) }))
+  }
+  assert.equal(
+    build(gemini, { ...p, extra: '{"generationConfig":{"temperature":0}}' }).body.generationConfig
+      .temperature,
+    0,
+  )
+})
 test('no key in cURL, blocks credentials and URL overrides', () => {
   assert.ok(!curl(c, p).includes(fake))
   assert.match(curl(c, p), /API_KEY/)

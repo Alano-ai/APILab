@@ -98,14 +98,31 @@ export function build(c: Connection, p: Params): Wire {
       throw Error('请填写 Gemini 模型短名，不含 models/ 前缀。')
     path = '/models/' + model + (stream ? ':streamGenerateContent?alt=sse' : ':generateContent')
     if (key) headers['x-goog-api-key'] = key
+    const { generationConfig = {}, ...other } = extra
+    if (!generationConfig || typeof generationConfig !== 'object' || Array.isArray(generationConfig)) {
+      throw Error('Gemini 的 generationConfig 必须是 JSON 对象。')
+    }
+    if ('generation_config' in other || 'max_output_tokens' in generationConfig) {
+      throw Error('Gemini 扩展字段请使用 generationConfig 和 maxOutputTokens。')
+    }
+    if ('maxOutputTokens' in generationConfig && generationConfig.maxOutputTokens !== p.max) {
+      throw Error('扩展参数与最大输出不一致，请通过最大输出设置 maxOutputTokens。')
+    }
+    if (
+      'temperature' in generationConfig &&
+      p.temperature !== null &&
+      generationConfig.temperature !== p.temperature
+    ) {
+      throw Error('扩展参数与温度不一致，请通过温度滑块设置或选择服务默认值。')
+    }
     body = {
       contents: messages.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }],
       })),
       ...(system && { systemInstruction: { parts: [{ text: system }] } }),
-      generationConfig: { ...temp, maxOutputTokens: p.max },
-      ...extra,
+      generationConfig: { ...temp, maxOutputTokens: p.max, ...generationConfig },
+      ...other,
     }
   } else if (c.protocol === 'claude') {
     path = '/messages'
