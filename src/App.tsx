@@ -162,6 +162,7 @@ function App() {
               protocol: d.protocol,
               model: d.model || '',
               mode: 'local',
+              relayAuth: d.relayAuth === true,
               key: '',
             })
         })
@@ -250,9 +251,9 @@ function App() {
     el.remove()
     setTimeout(() => URL.revokeObjectURL(url), 60000)
   }
-  function snippet(c: Connection) {
+  function snippet(c: Connection, index: number) {
     try {
-      return curl(c, p)
+      return curl(c, p, !dual ? 'API_KEY' : index === 0 ? 'API_KEY_A' : 'API_KEY_B')
     } catch (e) {
       return (e as Error).message
     }
@@ -529,8 +530,8 @@ function App() {
           {modal === '请求代码' && (
             <>
               <p>
-                适用于 Bash，使用环境变量
-                API_KEY。模拟地址仅作示例。复制前请检查消息、地址与扩展参数是否含敏感信息。
+                Bash 命令直接请求上游，按需引用环境变量 {dual ? 'API_KEY_A 和 API_KEY_B' : 'API_KEY'}。
+                模拟地址仅作示例。复制前请检查消息、地址与扩展参数是否含敏感信息。
               </p>
               {profiles.map((c, i) => (
                 <div key={i}>
@@ -538,9 +539,9 @@ function App() {
                     <strong>
                       {names[c.protocol]} · {c.model}
                     </strong>
-                    <CopyButton text={snippet(c)} />
+                    <CopyButton text={snippet(c, i)} />
                   </div>
-                  <Code text={snippet(c)} />
+                  <Code text={snippet(c, i)} />
                 </div>
               ))}
             </>

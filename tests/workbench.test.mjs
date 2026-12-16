@@ -68,6 +68,19 @@ test('no key in cURL, blocks credentials and URL overrides', () => {
     assert.throws(() => build(c, { ...p, extra }))
   assert.throws(() => build(c, { ...p, contract: '{' }))
 })
+test('cURL never adds auth to anonymous requests and separates comparison credentials', () => {
+  for (const protocol of ['chat', 'responses', 'claude', 'gemini']) {
+    const anonymous = { ...c, protocol, key: ' ' }
+    for (const mode of ['mock', 'direct', 'local']) {
+      assert.doesNotMatch(curl({ ...anonymous, mode }, p), /Authorization|api-key|API_KEY/i)
+    }
+    const relay = curl({ ...anonymous, mode: 'local', relayAuth: true }, p, 'API_KEY_A')
+    assert.match(relay, /API_KEY_A/)
+    const direct = curl({ ...c, protocol }, p, 'API_KEY_B')
+    assert.match(direct, /API_KEY_B/)
+    assert.ok(!direct.includes(fake))
+  }
+})
 test('required JSON fields, types, nested arrays and invalid JSON', () => {
   assert.deepEqual(validate('{"a":[{"b":42}],"more":2}', '{"a":[{"b":0}]}'), [])
   assert.deepEqual(validate('{"a":[{},{"b":false}]}', '{"a":[{"b":0}]}'), [

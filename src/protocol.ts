@@ -1,7 +1,14 @@
 import { parseContract } from './contract.ts'
 export type Protocol = 'chat' | 'responses' | 'claude' | 'gemini'
 export type Mode = 'mock' | 'direct' | 'local'
-export type Connection = { mode: Mode; protocol: Protocol; base: string; model: string; key: string }
+export type Connection = {
+  mode: Mode
+  protocol: Protocol
+  base: string
+  model: string
+  key: string
+  relayAuth?: boolean
+}
 export type Turn = { role: 'user' | 'assistant'; content: string }
 export type Params = {
   system: string
@@ -152,13 +159,19 @@ export function scrub(s: string, key = '') {
       '$1[REDACTED]"',
     )
 }
-export function curl(c: Connection, p: Params) {
-  const w = build({ ...c, key: 'API_KEY' }, p)
+export function curl(
+  c: Connection,
+  p: Params,
+  variable: 'API_KEY' | 'API_KEY_A' | 'API_KEY_B' = 'API_KEY',
+) {
+  // Reproduce the upstream request. Never forward a shell credential to an anonymous endpoint.
+  const authenticated = c.mode === 'local' ? c.relayAuth : c.mode === 'direct' && !!c.key.trim()
+  const w = build({ ...c, key: authenticated ? 'API_KEY' : '' }, p)
   const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
   return [
     'curl -N ' + quote(scrub(w.url, c.key)),
     ...Object.entries(w.headers).map(
-      ([k, v]) => '-H "' + k + ': ' + v.replace('API_KEY', '${API_KEY}') + '"',
+      ([k, v]) => '-H "' + k + ': ' + v.replace('API_KEY', '${' + variable + '}') + '"',
     ),
     '--data-raw ' + quote(scrub(JSON.stringify(w.body, null, 2), c.key)),
   ].join(' \\\n  ')
