@@ -79,6 +79,8 @@ npm run preview
 
 GitHub Pages 从 `gh-pages` 分支根目录发布。更新时先在主分支验证构建，再仅同步 `dist` 里的文件及空的 `.nojekyll`。源码、环境文件和本机服务不进入发布目录。
 
+发布完成后，在**保留本次发布产物的目录**运行 `npm run check:pages`。命令按本地构建产物核对线上首页、离线单文件、脚本和样式的响应状态、媒体类型及 SHA-256。任一不符会返回非零退出码。这样可以发现首页返回 200 却仍在加载旧源码的情况。验证其他站点可执行 `npm run check:pages -- https://example.org/APILab/`。
+
 协议参考：[OpenAI Responses](https://developers.openai.com/api/docs/guides/streaming-responses) · [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) · [Claude Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) · [Gemini](https://ai.google.dev/api/generate-content)
 
 ## 许可证
