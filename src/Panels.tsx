@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { names, presets, type Connection, type Params, type Protocol } from './protocol.ts'
 import type { Result } from './runner.ts'
+import { exampleContract } from './demos.ts'
 
 export function Icon({
   label,
@@ -368,15 +369,12 @@ export function Settings({
             </summary>
             <textarea
               aria-label="输出校验"
-              placeholder='{"city":"","date":"","event":""}'
+              placeholder={exampleContract}
               value={p.contract}
               onChange={(e) => patch({ contract: e.target.value })}
             />
             <div className="row">
-              <button
-                className="tiny"
-                onClick={() => patch({ contract: '{"city":"","date":"","event":""}' })}
-              >
+              <button className="tiny" onClick={() => patch({ contract: exampleContract })}>
                 填入提取示例
               </button>
               <button className="textbutton" onClick={() => patch({ contract: '' })}>
