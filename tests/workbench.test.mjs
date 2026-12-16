@@ -230,6 +230,51 @@ for (const protocol of Object.keys(payloads))
     assert.ok(result.duration >= result.first)
     assert.equal((await call(false)).text, 'ok')
   })
+test('Claude cache reads and writes count once in regular and cumulative SSE usage', async (t) => {
+  const usage = {
+    input_tokens: 20,
+    cache_creation_input_tokens: 60,
+    cache_read_input_tokens: 100,
+    output_tokens: 5,
+  }
+  const base = await listen(
+    t,
+    createServer((req, res) => {
+      if (req.url.startsWith('/stream')) {
+        res.setHeader('content-type', 'text/event-stream')
+        for (const data of [
+          { type: 'message_start', message: { usage: { ...usage, output_tokens: 1 } } },
+          { type: 'content_block_delta', delta: { text: 'ok' } },
+          { type: 'message_delta', usage },
+          { type: 'message_delta', usage: { output_tokens: 5 } },
+          { type: 'message_stop' },
+        ])
+          res.write('data: ' + JSON.stringify(data) + '\n\n')
+        res.end()
+      } else res.end(JSON.stringify({ content: [{ text: 'ok' }], usage }))
+    }),
+  )
+  for (const stream of [true, false]) {
+    const r = await run(
+      { ...c, protocol: 'claude', base: base + (stream ? '/stream' : '') },
+      { ...p, stream },
+      new AbortController().signal,
+      () => {},
+    )
+    assert.equal(r.error, undefined)
+    assert.deepEqual(
+      [r.uncachedInput, r.cacheWrite, r.cacheRead, r.input, r.output, r.total],
+      [20, 60, 100, 180, 5, 185],
+    )
+  }
+  const other = await run(
+    { ...c, protocol: 'responses', base },
+    { ...p, stream: false },
+    new AbortController().signal,
+    () => {},
+  )
+  assert.equal(other.input, 20)
+})
 test('partial output, HTTP errors, key redaction and timeout', async (t) => {
   const base = await listen(
     t,

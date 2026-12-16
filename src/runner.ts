@@ -7,6 +7,9 @@ export type Result = {
   duration: number
   first?: number
   input?: number
+  uncachedInput?: number
+  cacheRead?: number
+  cacheWrite?: number
   output?: number
   total?: number
   text: string
@@ -158,14 +161,23 @@ export async function* frames(body: ReadableStream<Uint8Array>) {
 }
 
 type Packet = Record<string, any>
-function decode(d: Packet, r: Result) {
+function decode(d: Packet, r: Result, protocol: Connection['protocol']) {
   if (d.error || d.type === 'error' || d.type === 'response.failed')
     throw Error(d.error?.message ?? d.response?.error?.message ?? d.message ?? '服务返回了错误事件。')
   const u = d.usage ?? d.response?.usage ?? d.message?.usage ?? d.usageMetadata
   if (u) {
     const count = (n: unknown) =>
       typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : undefined
-    r.input = count(u.prompt_tokens ?? u.input_tokens ?? u.promptTokenCount) ?? r.input
+    if (protocol === 'claude') {
+      // The counters are cumulative and later message_delta events can omit the input fields.
+      r.uncachedInput = count(u.input_tokens) ?? r.uncachedInput
+      r.cacheRead = count(u.cache_read_input_tokens) ?? r.cacheRead
+      r.cacheWrite = count(u.cache_creation_input_tokens) ?? r.cacheWrite
+      if (r.uncachedInput !== undefined)
+        r.input = r.uncachedInput + (r.cacheRead ?? 0) + (r.cacheWrite ?? 0)
+    } else {
+      r.input = count(u.prompt_tokens ?? u.input_tokens ?? u.promptTokenCount) ?? r.input
+    }
     r.output = count(u.completion_tokens ?? u.output_tokens ?? u.candidatesTokenCount) ?? r.output
     r.total =
       count(u.total_tokens ?? u.totalTokenCount) ??
@@ -259,7 +271,7 @@ export async function run(
       } catch {
         throw Error('返回内容不是合法 JSON。请检查地址、协议和原始数据。')
       }
-      const delta = decode(d, r)
+      const delta = decode(d, r, c.protocol)
       if (typeof delta === 'string' && delta) {
         text += delta
         r.first ??= elapsed()
