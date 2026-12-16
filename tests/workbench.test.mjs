@@ -128,6 +128,34 @@ test('multibyte SSE framing, CRLF, multiline fields, no terminal newline', async
   })
   assert.deepEqual(await Array.fromAsync(frames(stream)), ['你好\n世界', '[DONE]'])
 })
+test('SSE supports CR, LF and split CRLF even in the same UTF-8 event', async () => {
+  for (const eol of ['\r', '\n', '\r\n']) {
+    const input = [
+      ': ping',
+      'event: message',
+      'data:   中文',
+      'data',
+      'data: 下行',
+      '',
+      'data: [DONE]',
+      '',
+      '',
+    ].join(eol)
+    const bytes = new TextEncoder().encode(input)
+    for (let cut = 1; cut < bytes.length; cut++) {
+      const stream = new ReadableStream({
+        start(s) {
+          s.enqueue(bytes.slice(0, cut))
+          s.enqueue(bytes.slice(cut))
+          s.close()
+        },
+      })
+      assert.deepEqual(await Array.fromAsync(frames(stream)), ['  中文\n\n下行', '[DONE]'])
+    }
+  }
+  const mixed = new Response('data: hello\r\ndata: world\r\rdata: next\n\n')
+  assert.deepEqual(await Array.fromAsync(frames(mixed.body)), ['hello\nworld', 'next'])
+})
 const payloads = {
   chat: [
     { choices: [{ delta: { content: '你好' } }] },

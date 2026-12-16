@@ -107,26 +107,50 @@ async function mock(c: Connection, p: Params, signal: AbortSignal) {
 export async function* frames(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader(),
     decoder = new TextDecoder()
-  let buffer = '',
-    size = 0
+  let size = 0,
+    pending = '',
+    skipLF = false
+  const fields: string[] = []
+  function line(s: string) {
+    if (!s) {
+      const data = fields.join('\n')
+      fields.length = 0
+      return data.trim() ? data : undefined
+    }
+    if (s === 'data') fields.push('')
+    // SSE strips exactly one optional ASCII space after the colon.
+    if (s.startsWith('data:')) fields.push(s.slice(s[5] === ' ' ? 6 : 5))
+  }
   try {
     while (true) {
       const { value, done } = await reader.read()
       size += value?.byteLength ?? 0
       if (size > 8 * 1024 * 1024) throw Error('响应超过 8 MiB，请降低输出上限。')
-      buffer += decoder.decode(value, { stream: !done })
-      const blocks = buffer.split(/\r?\n\r?\n/)
-      buffer = done ? '' : blocks.pop()!
-      for (const block of blocks) {
-        const data = block
-          .split(/\r?\n/)
-          .filter((l) => l.startsWith('data:'))
-          .map((l) => l.slice(5).trimStart())
-          .join('\n')
-        if (data.trim()) yield data
+      const chunk = decoder.decode(value, { stream: !done })
+      let start = 0
+      for (let i = 0; i < chunk.length; i++) {
+        const ch = chunk[i]
+        if (skipLF) {
+          skipLF = false
+          if (ch === '\n') {
+            start = i + 1
+            continue
+          }
+        }
+        if (ch !== '\n' && ch !== '\r') continue
+        const event = line(pending + chunk.slice(start, i))
+        pending = ''
+        start = i + 1
+        skipLF = ch === '\r'
+        if (event !== undefined) yield event
       }
+      pending += chunk.slice(start)
       if (done) break
     }
+    // Tolerate gateways that omit the final blank line; run() checks completion separately.
+    if (pending) line(pending)
+    const last = line('')
+    if (last !== undefined) yield last
   } finally {
     await reader.cancel().catch(() => {})
     reader.releaseLock()
